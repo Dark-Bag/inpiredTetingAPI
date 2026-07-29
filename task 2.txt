@@ -1,0 +1,79 @@
+Part A 
+
+Create Order – Verifies the application's primary business function.
+Retrieve Orders – Ensures users can access order information correctly.
+Authentication – Protects the API from unauthorized access and is essential for security.	
+
+Part B
+
+I will use this endpoint: PATCH /orders/{orderId} (status update), I will use RestAssured in Java using the POM Structure
+
+Base
+	filename: baseURL.java
+	package Base;
+
+	public class baseURL {
+		public static String baseURL = "https://api.assessment.example.com/v1";
+	}
+	
+PayloadBuilder
+	filename: payLoadBuilder.java
+	
+	public class PayloadBuilder {
+	
+	    public static JSONObject status(String status)
+         {
+             JSONObject statusChange = new JSONObject();
+             statusChange.put("status", status);
+             return statusChange;
+         }
+		 
+		}
+RequestBuilder
+	filename:requestBuilder.java
+	
+	 public static Response statusResponse(String status) {
+
+        String apiPath = "/orders/{orderId}";
+        return RestAssured.given()
+                .baseUri(baseURL)
+                .basePath(apiPath)
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + authToken)
+                .log().all()
+                .body(status(status))
+                .patch()
+                .then().extract().response();
+    }
+
+tests
+	filename: changePaymentStatus.java
+	
+	package tests;
+
+	import org.testng.annotations.Test;
+	import requestBuilder.ApiRequestBuilder;
+	import static org.hamcrest.CoreMatchers.equalTo;
+
+
+	public class StatusTransition {
+
+		@Test
+		public void status(){
+			ApiRequestBuilder.statusResponse("paid")
+                .then()
+                .log().all()
+                .assertThat()
+                .statusCode(200)
+                .body("success", equalTo(true));
+		}
+}
+
+Part C 
+If the API changes the POST /orders response from returning { "orderId": "string" } to returning { "reference": "string" } (renaming the field), any consumer that parses orderId will fail because the field no longer exists. This would break the consumer's ability to track or update the order later.
+
+Why it would break the consumer: The consumer relies on that specific field name to store the order reference and make subsequent calls (e.g., GET /orders/{orderId}). Without the correct field, the consumer's code would throw a KeyError or NullPointerException.
+
+How a consumer contract test could detect it:
+A consumer contract test (e.g., using Pact) captures the consumer's expectations (e.g., "response must have a field orderId of type string") and verifies them against the provider's actual response during the CI pipeline. If the provider changes the field name, the contract test will fail, alerting the team before the change reaches production.
+
